@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="format-detection" content="telephone=no">
+    <title>齐天大圣·花果山识字乐园</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- 游戏主容器 -->
+    <div id="game-container">
+        <!-- 顶部状态栏 -->
+        <div id="top-bar">
+            <div id="home-btn" class="top-icon">
+                <svg viewBox="0 0 24 24" width="24" height="24">
+                    <path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3l9-8z" fill="#fff"/>
+                </svg>
+            </div>
+            <div id="score-display">
+                <span class="icon">🍑</span>
+                <span id="score-value">0</span>
+            </div>
+            <div id="settings-btn" class="top-icon">
+                <svg viewBox="0 0 24 24" width="24" height="24">
+                    <path d="M12 8a4 4 0 100 8 4 4 0 000-8zm9 4l-2.1-.4a7 7 0 00-.7-1.7l1.2-1.7-2.1-2.1-1.7 1.2a7 7 0 00-1.7-.7L13.5 4h-3l-.4 2.1a7 7 0 00-1.7.7L6.7 5.6 4.6 7.7l1.2 1.7a7 7 0 00-.7 1.7L3 11.5v3l2.1.4a7 7 0 00.7 1.7l-1.2 1.7 2.1 2.1 1.7-1.2a7 7 0 001.7.7l.4 2.1h3l.4-2.1a7 7 0 001.7-.7l1.7 1.2 2.1-2.1-1.2-1.7a7 7 0 00.7-1.7l2.1-.4v-3z" fill="#fff" opacity="0"/>
+                    <circle cx="12" cy="12" r="3" fill="#fff"/>
+                </svg>
+            </div>
+        </div>
+
+        <!-- 场景画布 -->
+        <div id="scene-container"></div>
+
+        <!-- 角色对话气泡 -->
+        <div id="dialog-bubble" class="hidden">
+            <div id="dialog-text"></div>
+            <div id="dialog-next">点击继续 ▸</div>
+        </div>
+
+        <!-- 加载界面 -->
+        <div id="loading-screen">
+            <div class="loading-content">
+                <img src="assets/characters/wukong-wave.png" alt="孙悟空" class="loading-wukong">
+                <h2>齐天大圣·花果山</h2>
+                <p>俺老孙来也！正在召唤齐天大圣...</p>
+                <div class="loading-bar">
+                    <div class="loading-progress" id="loading-progress"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 脚本 -->
+    <script src="js/data.js"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/audio.js"></script>
+    <script src="js/characters.js"></script>
+    <script src="js/scenes/menu.js"></script>
+    <script src="js/scenes/chinese.js"></script>
+    <script src="js/scenes/english.js"></script>
+    <script src="js/scenes/math.js"></script>
+    <script src="js/scenes/poetry.js"></script>
+    <script src="js/scenes/story.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>
