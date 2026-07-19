@@ -12,29 +12,124 @@
 window.Audio = (function() {
     let audioCtx = null;
     let enabled = true;
+    let ctxReady = false;
     let bgmPlaying = false;
     let bgmTimers = [];
     let ambientPlaying = false;
     let ambientTimers = [];
     let echoTimeout = null;
+    let voiceSynth = null; // speechSynthesis 引用
 
     // ==================== 核心引擎 ====================
 
     function init() {
         try {
             const Ctx = window.AudioContext || window.webkitAudioContext;
-            if (Ctx) audioCtx = new Ctx();
+            if (Ctx) {
+                audioCtx = new Ctx();
+                // 监听 AudioContext 状态变化
+                audioCtx.addEventListener('statechange', () => {
+                    ctxReady = (audioCtx.state === 'running');
+                    console.log('[音频] AudioContext 状态:', audioCtx.state);
+                });
+                ctxReady = (audioCtx.state === 'running');
+            }
         } catch (e) {
             console.warn('音频初始化失败', e);
         }
         enabled = Storage.get('soundOn') !== false;
     }
 
-    function ensureCtx() {
-        if (!audioCtx) init();
-        if (audioCtx && audioCtx.state === 'suspended') {
-            audioCtx.resume();
+    /**
+     * 音频解锁 - 必须在用户手势（点击/触摸）中调用
+     * 解决浏览器自动播放策略：AudioContext 和 speechSynthesis 都需要用户手势
+     * @returns {Promise<boolean>} 是否解锁成功
+     */
+    async function unlock() {
+        if (!audioCtx) {
+            try {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (Ctx) audioCtx = new Ctx();
+            } catch (e) {
+                console.warn('[音频] 创建 AudioContext 失败', e);
+                return false;
+            }
         }
+
+        let success = true;
+
+        // 1. 恢复 AudioContext
+        if (audioCtx.state === 'suspended') {
+            try {
+                await audioCtx.resume();
+                console.log('[音频] AudioContext 已恢复:', audioCtx.state);
+            } catch (e) {
+                console.warn('[音频] AudioContext resume 失败', e);
+                success = false;
+            }
+        }
+
+        ctxReady = (audioCtx.state === 'running');
+
+        // 2. 播一个极短的无声buffer来完全解锁音频
+        if (audioCtx.state === 'running') {
+            try {
+                const buf = audioCtx.createBuffer(1, 1, audioCtx.sampleRate);
+                const src = audioCtx.createBufferSource();
+                src.buffer = buf;
+                src.connect(audioCtx.destination);
+                src.start(0);
+                src.stop(audioCtx.currentTime + 0.001);
+                console.log('[音频] 无声解锁音已播放');
+            } catch (e) {
+                console.warn('[音频] 无声解锁失败', e);
+            }
+        }
+
+        // 3. 解锁 speechSynthesis（移动端 Safari/Chrome 也需要用户手势）
+        if ('speechSynthesis' in window) {
+            try {
+                voiceSynth = window.speechSynthesis;
+                // 加载 voices（异步）
+                voiceSynth.getVoices();
+                // 播一个极短的无声话语来解锁
+                const unlockUtt = new SpeechSynthesisUtterance('');
+                unlockUtt.volume = 0;
+                unlockUtt.rate = 0.1;
+                voiceSynth.speak(unlockUtt);
+                console.log('[音频] speechSynthesis 已解锁');
+            } catch (e) {
+                console.warn('[音频] speechSynthesis 解锁失败', e);
+                // 不影响整体成功
+            }
+        }
+
+        return success;
+    }
+
+    function ensureCtx() {
+        if (!audioCtx) {
+            try {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (Ctx) {
+                    audioCtx = new Ctx();
+                    audioCtx.addEventListener('statechange', () => {
+                        ctxReady = (audioCtx.state === 'running');
+                    });
+                    ctxReady = (audioCtx.state === 'running');
+                }
+            } catch (e) {
+                return null;
+            }
+        }
+        // 尝试恢复（移动端可能需要用户手势，此调用可能被浏览器忽略）
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume().then(() => {
+                ctxReady = (audioCtx.state === 'running');
+                console.log('[音频] ensureCtx 恢复:', audioCtx.state);
+            }).catch(() => {});
+        }
+        ctxReady = (audioCtx.state === 'running');
         return audioCtx;
     }
 
@@ -1030,7 +1125,7 @@ window.Audio = (function() {
 
     return {
         // 生命周期
-        init, setEnabled, isEnabled,
+        init, unlock, setEnabled, isEnabled,
 
         // 游戏音效
         playCorrect, playWrong, playClick, playReward,

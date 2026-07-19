@@ -302,20 +302,45 @@ window.App = (function() {
 
 // ==================== 启动 ====================
 document.addEventListener('DOMContentLoaded', () => {
-    // 首次点击触发音频上下文
-    const startApp = () => {
+    let appStarted = false;
+
+    // 首次点击/触摸触发音频解锁 + 启动游戏
+    const startApp = async () => {
+        if (appStarted) return;
+        appStarted = true;
+
         document.removeEventListener('touchstart', startApp);
         document.removeEventListener('click', startApp);
+
+        // 隐藏"点击开始"遮罩
+        const overlay = document.getElementById('tap-overlay');
+        if (overlay) {
+            overlay.style.opacity = '0';
+            setTimeout(() => overlay.remove(), 300);
+        }
+
+        console.log('[启动] 用户首次交互，开始解锁音频...');
+
+        // 步骤1：初始化音频引擎（创建 AudioContext）
+        Audio.init();
+
+        // 步骤2：在用户手势上下文中解锁音频（关键！）
+        const unlocked = await Audio.unlock();
+        console.log('[启动] 音频解锁结果:', unlocked);
+
+        // 步骤3：初始化游戏
         App.init();
     };
 
     document.addEventListener('touchstart', startApp, { once: true });
     document.addEventListener('click', startApp, { once: true });
 
-    // 兜底：3秒后仍未触发就强制启动
+    // 兜底：3秒后强制启动（但没有用户手势，AudioContext 可能仍被暂停）
     setTimeout(() => {
-        if (!window.__appStarted) {
-            window.__appStarted = true;
+        if (!appStarted) {
+            appStarted = true;
+            console.log('[启动] 兜底启动（无用户手势，音频可能受限）');
+            Audio.init();
             App.init();
         }
     }, 3000);
