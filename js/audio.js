@@ -658,6 +658,28 @@ window.Audio = (function() {
         playNoise(0.3, 0.1, 6000, 3, time + 0.05);
     }
 
+    /** 欢呼音效 - 替代延迟TTS（iOS兼容） */
+    function playCheerFanfare() {
+        if (!enabled) return;
+        // 欢快上行音阶 + 铃铛
+        const notes = [523, 659, 784, 1047];
+        notes.forEach((n, i) => {
+            playTone(n, 0.15, 'sine', 0.12, i * 0.1);
+            playTone(n * 2, 0.1, 'triangle', 0.05, i * 0.1 + 0.02);
+        });
+        playNoise(0.2, 0.08, 3000, 2, 0.4);
+    }
+
+    /** 鼓励音效 - 替代延迟TTS（iOS兼容） */
+    function playEncourageSound() {
+        if (!enabled) return;
+        // 温柔的上升音
+        playTone(392, 0.25, 'sine', 0.1, 0);
+        playTone(523, 0.25, 'sine', 0.1, 0.25);
+        playTone(659, 0.3, 'sine', 0.08, 0.5);
+        playTone(523, 0.15, 'triangle', 0.04, 0.45);
+    }
+
     // ==================== 环境氛围音 ====================
 
     /** 瀑布声（持续白噪声+低频调制） */
@@ -971,7 +993,7 @@ window.Audio = (function() {
         return null;
     }
 
-    /** 基础TTS - 增强版：iOS兼容、智能cancel、自动重试 */
+    /** 基础TTS - 必须在用户手势同步调用链中（iOS要求） */
     function speakRaw(text, lang, opts) {
         if (!enabled) return;
         if (!text || !text.trim()) return;
@@ -983,7 +1005,6 @@ window.Audio = (function() {
             }
 
             const synth = window.speechSynthesis;
-            const needsCancel = synth.speaking || synth.pending;
 
             // 创建话语
             const utt = new SpeechSynthesisUtterance(text);
@@ -1002,36 +1023,16 @@ window.Audio = (function() {
             utt.onstart = () => console.log('[TTS] ▶ 朗读:', text.substring(0, 20));
             utt.onend = () => console.log('[TTS] ✓ 完成:', text.substring(0, 20));
             utt.onerror = (e) => {
-                // canceled/interrupted 是正常的（被新的朗读打断）
                 if (e.error !== 'canceled' && e.error !== 'interrupted') {
                     console.warn('[TTS] ✗ 错误:', e.error, '|', text.substring(0, 20));
                 }
             };
 
-            // 执行朗读（使用 delay 来避免 iOS 的 cancel→speak 竞争）
-            const doSpeak = () => {
-                try {
-                    synth.speak(utt);
-                } catch (e) {
-                    console.warn('[TTS] speak() 异常:', e);
-                    // 延迟重试一次
-                    setTimeout(() => {
-                        try { synth.speak(utt); } catch (e2) {
-                            console.warn('[TTS] 重试也失败:', e2);
-                        }
-                    }, 120);
-                }
-            };
-
-            if (needsCancel) {
-                synth.cancel();
-                // iOS Safari: cancel 后需要足够时间才能真正停止
-                // 80-120ms 是经过验证的安全延迟
-                setTimeout(doSpeak, 100);
-            } else {
-                // 即使不需要 cancel，也加一点延迟确保稳定性
-                setTimeout(doSpeak, 15);
-            }
+            // 关键修复：speak() 必须在用户手势的同步调用链中！
+            // iOS Safari 会检查并拒绝 setTimeout/Promise.then 中的非用户手势 speak()
+            // 不使用 cancel（iOS 上 cancel 有 bug），让语音自然排队
+            synth.speak(utt);
+            console.log('[TTS] speak() 已调用:', text.substring(0, 15));
         } catch (e) {
             console.warn('[TTS] 朗读异常:', e);
         }
@@ -1228,6 +1229,7 @@ window.Audio = (function() {
         // 悟空专属
         playWukongRoar, playMonkeyChatter, playMantra,
         playSomersault, playPickPeach, playEntranceFanfare,
+        playCheerFanfare, playEncourageSound,
 
         // 环境音
         startAmbient, stopAmbient,

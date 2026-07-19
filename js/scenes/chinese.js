@@ -212,8 +212,8 @@ window.ChineseScene = (function() {
 
             // 显示反馈
             showFeedback('🎉', () => {
-                // 悟空欢呼
-                setTimeout(() => Audio.speakWukongCheer(), 600);
+                // 悟空欢呼（合成音效，iOS兼容）
+                setTimeout(() => Audio.playCheerFanfare(), 600);
                 currentCharIndex++;
                 showChar();
             });
@@ -232,7 +232,7 @@ window.ChineseScene = (function() {
             }, 400);
 
             setTimeout(() => {
-                Audio.speakWukongEncourage();
+                Audio.playEncourageSound();
                 currentCharIndex++;
                 showChar();
             }, 1500);

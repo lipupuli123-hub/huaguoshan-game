@@ -197,11 +197,11 @@ window.MathScene = (function() {
 
             collectRandomReward();
             showFeedback(streak >= 3 ? '🔥' : '🎉', () => {
-                // 连击5次：悟空连击语音
+                // 连击奖励音效（合成音效，iOS兼容）
                 if (streak === 5) {
-                    setTimeout(() => Audio.speakWukongCombo(), 300);
+                    setTimeout(() => Audio.playCheerFanfare(), 300);
                 } else if (streak === 3) {
-                    setTimeout(() => Audio.speakWukongCheer('math'), 400);
+                    setTimeout(() => Audio.playCheerFanfare(), 400);
                 }
                 showQuestion(difficulty);
             });
@@ -219,7 +219,7 @@ window.MathScene = (function() {
             }, 400);
 
             setTimeout(() => {
-                Audio.speakWukongEncourage();
+                Audio.playEncourageSound();
                 showQuestion(difficulty);
             }, 1500);
         }

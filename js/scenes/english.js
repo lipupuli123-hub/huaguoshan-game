@@ -189,8 +189,8 @@ window.EnglishScene = (function() {
 
             collectRandomReward();
             showFeedback('🎉', () => {
-                // 悟空欢呼
-                setTimeout(() => Audio.speakWukongCheer(), 600);
+                // 悟空欢呼（合成音效，iOS兼容）
+                setTimeout(() => Audio.playCheerFanfare(), 600);
                 currentItemIndex++;
                 showWord();
             });
@@ -207,7 +207,7 @@ window.EnglishScene = (function() {
             }, 400);
 
             setTimeout(() => {
-                Audio.speakWukongEncourage();
+                Audio.playEncourageSound();
                 currentItemIndex++;
                 showWord();
             }, 1500);
