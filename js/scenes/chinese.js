@@ -132,12 +132,12 @@ window.ChineseScene = (function() {
 
                 <!-- 题目卡片 -->
                 <div class="lesson-content">
-                    <div class="question-card">
+                    <div class="question-card" style="cursor: pointer;" id="question-card">
                         <div>
-                            <div class="question-prompt">这是什么字？点击正确的答案</div>
-                            <div class="big-char" key="${char.char}">${char.char}</div>
+                            <div class="question-prompt">点一下大字听发音👆</div>
+                            <div class="big-char" key="${char.char}" id="big-char">${char.char}</div>
                             <div style="font-size: 22px; color: #666; margin-top: 12px;">拼音：<span style="color: #E74C3C; font-weight: bold;">${char.pinyin}</span></div>
-                            <button class="speak-btn" data-speak="${char.char}" style="margin-top: 12px;">
+                            <button class="speak-btn" data-speak="${char.char}" style="margin-top: 12px; animation: pulse-speak 2s ease-in-out infinite;">
                                 <span>🔊</span> 跟我读
                             </button>
                         </div>
@@ -164,6 +164,17 @@ window.ChineseScene = (function() {
             btn.addEventListener('click', () => handleAnswer(btn, char));
         });
 
+        // 大字卡片点击朗读（直接用户手势，iOS 友好）
+        const questionCard = container.querySelector('#question-card');
+        if (questionCard) {
+            questionCard.addEventListener('click', (e) => {
+                // 不要触发子按钮的事件
+                if (e.target.closest('.speak-btn') || e.target.closest('.answer-btn')) return;
+                Audio.speakWukong(char.char, { prefix: false });
+                Audio.playClick();
+            });
+        }
+
         container.querySelectorAll('[data-speak]').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 e.stopPropagation();
@@ -173,8 +184,8 @@ window.ChineseScene = (function() {
             });
         });
 
-        // 自动朗读一次（悟空语气）
-        setTimeout(() => Audio.speakWukong(char.char, { prefix: false }), 300);
+        // 注：iOS Safari 中 setTimeout 中的 TTS 会因失去用户手势上下文而失败
+        // 改为让用户主动点击卡片或按钮来触发朗读，保证每次朗读都在用户手势中
     }
 
     function handleAnswer(btn, char) {

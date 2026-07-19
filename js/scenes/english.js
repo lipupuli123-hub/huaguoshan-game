@@ -119,10 +119,10 @@ window.EnglishScene = (function() {
                 </div>
 
                 <div class="lesson-content">
-                    <div class="english-card">
-                        <div class="question-prompt">看到这个图片，英文怎么说？</div>
-                        <div class="english-illustration">${item.emoji}</div>
-                        <button class="speak-btn" data-speak="${item.word}">
+                    <div class="english-card" style="cursor: pointer;" id="english-card">
+                        <div class="question-prompt">点图片听发音👆</div>
+                        <div class="english-illustration" id="english-illus">${item.emoji}</div>
+                        <button class="speak-btn" data-speak="${item.word}" style="animation: pulse-speak 2s ease-in-out infinite;">
                             <span>🔊</span> Listen & Repeat
                         </button>
                     </div>
@@ -147,17 +147,26 @@ window.EnglishScene = (function() {
             btn.addEventListener('click', () => handleAnswer(btn, item));
         });
 
+        // 卡片点击朗读英文单词（直接用户手势，iOS 友好）
+        const englishCard = container.querySelector('#english-card');
+        if (englishCard) {
+            englishCard.addEventListener('click', (e) => {
+                if (e.target.closest('.speak-btn') || e.target.closest('.answer-btn')) return;
+                Audio.speakEnglish(item.word);
+                Audio.playClick();
+            });
+        }
+
         container.querySelectorAll('[data-speak]').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 e.stopPropagation();
-                // 英文单词用英文TTS
                 Audio.speakEnglish(btn.dataset.speak);
                 Audio.playClick();
             });
         });
 
-        // 自动朗读一次（英文）
-        setTimeout(() => Audio.speakEnglish(item.word), 400);
+        // 注：iOS Safari 中 setTimeout 中的 TTS 会因失去用户手势上下文而失败
+        // 改为让用户主动点击卡片或按钮来触发朗读，保证每次朗读都在用户手势中
     }
 
     function handleAnswer(btn, item) {

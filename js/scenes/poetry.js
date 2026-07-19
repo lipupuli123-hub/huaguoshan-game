@@ -145,8 +145,7 @@ window.PoetryScene = (function() {
             startFillBlanks();
         };
 
-        // 自动朗读一次（悟空语气）
-        setTimeout(() => Audio.speakWukong(poem.lines.map(l => l.text).join(''), { prefix: false }), 500);
+        // 注：iOS Safari 需要用户手势触发 TTS，请点击 🔊 按钮朗读
     }
 
     function startFillBlanks() {
@@ -260,7 +259,7 @@ window.PoetryScene = (function() {
             btn.addEventListener('click', () => handleFillAnswer(btn, lineData));
         });
 
-        setTimeout(() => Audio.speakWukong(lineData.full, { prefix: false }), 300);
+        // 注：iOS Safari 需要用户手势触发 TTS，请点击 🔊 听一听 按钮
     }
 
     function handleFillAnswer(btn, lineData) {

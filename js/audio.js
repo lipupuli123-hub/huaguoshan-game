@@ -86,21 +86,28 @@ window.Audio = (function() {
             }
         }
 
-        // 3. 解锁 speechSynthesis（移动端 Safari/Chrome 也需要用户手势）
+        // 3. 解锁 speechSynthesis（移动端 Safari/Chrome 需要用户手势 + 可听到的声音）
         if ('speechSynthesis' in window) {
             try {
                 voiceSynth = window.speechSynthesis;
-                // 加载 voices（异步）
-                voiceSynth.getVoices();
-                // 播一个极短的无声话语来解锁
-                const unlockUtt = new SpeechSynthesisUtterance('');
-                unlockUtt.volume = 0;
-                unlockUtt.rate = 0.1;
+                // 先加载 voices
+                loadVoices();
+                if (!voicesLoaded) {
+                    // voices 未加载，强制获取
+                    availableVoices = voiceSynth.getVoices();
+                    voicesLoaded = availableVoices.length > 0;
+                }
+
+                // 播放一个短促可听到的声音来真正初始化语音引擎
+                // volume=0 在 iOS 上通常无效，需要 > 0
+                const unlockUtt = new SpeechSynthesisUtterance('嗯');
+                unlockUtt.volume = 0.01;
+                unlockUtt.rate = 1.5;
+                unlockUtt.pitch = 1.0;
                 voiceSynth.speak(unlockUtt);
-                console.log('[音频] speechSynthesis 已解锁');
+                console.log('[音频] speechSynthesis 已解锁 (voices=' + availableVoices.length + ')');
             } catch (e) {
                 console.warn('[音频] speechSynthesis 解锁失败', e);
-                // 不影响整体成功
             }
         }
 
@@ -889,6 +896,30 @@ window.Audio = (function() {
 
     // ==================== TTS + 回声系统 ====================
 
+    let availableVoices = [];
+    let voicesLoaded = false;
+
+    /** 预加载语音列表 */
+    function loadVoices() {
+        if (!('speechSynthesis' in window)) return;
+        availableVoices = window.speechSynthesis.getVoices();
+        if (availableVoices.length > 0) {
+            voicesLoaded = true;
+            console.log('[TTS] 嗓音已加载:', availableVoices.length, '种');
+            // 列出中文嗓音
+            const zhVoices = availableVoices.filter(v => v.lang.startsWith('zh'));
+            if (zhVoices.length > 0) {
+                console.log('[TTS] 中文嗓音:', zhVoices.map(v => v.name + '(' + v.lang + ')').join(', '));
+            }
+        }
+    }
+
+    // 预注册 voices 加载事件
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        loadVoices();
+        window.speechSynthesis.addEventListener('voiceschanged', loadVoices);
+    }
+
     /** 估算中文文本朗读时长（毫秒） */
     function estimateDuration(text, rate) {
         // 中文大约每个字 250ms（正常语速），乘以 rate 调整
@@ -903,43 +934,106 @@ window.Audio = (function() {
         // 回声在语音结束后触发
         if (echoTimeout) clearTimeout(echoTimeout);
         echoTimeout = setTimeout(() => {
-            // 基于文本语调的回声（用几个音模拟语音余韵）
             playReverbTail(220, duration * 0.002, 0.06, 0);
             playReverbTail(330, duration * 0.0015, 0.04, 0.15);
             playReverbTail(180, duration * 0.001, 0.03, 0.3);
         }, duration + 200);
     }
 
-    /** 基础TTS */
+    /** 选最佳嗓音 */
+    function pickVoice(lang) {
+        if (availableVoices.length === 0) return null;
+
+        if (lang && lang.startsWith('zh')) {
+            // 优先级：Ting-Ting > 其他中文女声 > 任意中文
+            const ting = availableVoices.find(v =>
+                v.lang.startsWith('zh') && v.name.toLowerCase().includes('ting')
+            );
+            if (ting) return ting;
+
+            const female = availableVoices.find(v =>
+                v.lang.startsWith('zh') && /female|女|mei|ya/i.test(v.name)
+            );
+            if (female) return female;
+
+            return availableVoices.find(v => v.lang.startsWith('zh'));
+        }
+
+        if (lang && lang.startsWith('en')) {
+            // 优先级：英文男声 > 任意英文
+            const male = availableVoices.find(v =>
+                v.lang.startsWith('en') && /male|男|daniel|tom/i.test(v.name)
+            );
+            if (male) return male;
+            return availableVoices.find(v => v.lang.startsWith('en'));
+        }
+
+        return null;
+    }
+
+    /** 基础TTS - 增强版：iOS兼容、智能cancel、自动重试 */
     function speakRaw(text, lang, opts) {
         if (!enabled) return;
+        if (!text || !text.trim()) return;
+
         try {
-            if (!('speechSynthesis' in window)) return;
-            window.speechSynthesis.cancel();
-
-            const utt = new SpeechSynthesisUtterance(text);
-            utt.lang = lang || 'zh-CN';
-            utt.rate = opts.rate !== undefined ? opts.rate : 0.85;
-            utt.pitch = opts.pitch !== undefined ? opts.pitch : 1.2;
-            utt.volume = opts.volume !== undefined ? opts.volume : 1.0;
-
-            // 选嗓音
-            const voices = window.speechSynthesis.getVoices();
-            if (voices.length > 0) {
-                if (lang && lang.startsWith('zh')) {
-                    const maleVoice = voices.find(v =>
-                        v.lang.startsWith('zh') && /male|男|yu|chinese|cmn/i.test(v.name)
-                    );
-                    if (maleVoice) utt.voice = maleVoice;
-                } else if (lang && lang.startsWith('en')) {
-                    const enVoice = voices.find(v => v.lang.startsWith('en'));
-                    if (enVoice) utt.voice = enVoice;
-                }
+            if (!('speechSynthesis' in window)) {
+                console.warn('[TTS] speechSynthesis 不可用');
+                return;
             }
 
-            window.speechSynthesis.speak(utt);
+            const synth = window.speechSynthesis;
+            const needsCancel = synth.speaking || synth.pending;
+
+            // 创建话语
+            const utt = new SpeechSynthesisUtterance(text);
+            utt.lang = lang || 'zh-CN';
+            utt.rate = (opts && opts.rate !== undefined) ? opts.rate : 0.85;
+            utt.pitch = (opts && opts.pitch !== undefined) ? opts.pitch : 1.2;
+            utt.volume = (opts && opts.volume !== undefined) ? opts.volume : 1.0;
+
+            // 选嗓音
+            const voice = pickVoice(lang);
+            if (voice) {
+                utt.voice = voice;
+            }
+
+            // 调试日志
+            utt.onstart = () => console.log('[TTS] ▶ 朗读:', text.substring(0, 20));
+            utt.onend = () => console.log('[TTS] ✓ 完成:', text.substring(0, 20));
+            utt.onerror = (e) => {
+                // canceled/interrupted 是正常的（被新的朗读打断）
+                if (e.error !== 'canceled' && e.error !== 'interrupted') {
+                    console.warn('[TTS] ✗ 错误:', e.error, '|', text.substring(0, 20));
+                }
+            };
+
+            // 执行朗读（使用 delay 来避免 iOS 的 cancel→speak 竞争）
+            const doSpeak = () => {
+                try {
+                    synth.speak(utt);
+                } catch (e) {
+                    console.warn('[TTS] speak() 异常:', e);
+                    // 延迟重试一次
+                    setTimeout(() => {
+                        try { synth.speak(utt); } catch (e2) {
+                            console.warn('[TTS] 重试也失败:', e2);
+                        }
+                    }, 120);
+                }
+            };
+
+            if (needsCancel) {
+                synth.cancel();
+                // iOS Safari: cancel 后需要足够时间才能真正停止
+                // 80-120ms 是经过验证的安全延迟
+                setTimeout(doSpeak, 100);
+            } else {
+                // 即使不需要 cancel，也加一点延迟确保稳定性
+                setTimeout(doSpeak, 15);
+            }
         } catch (e) {
-            console.warn('TTS失败', e);
+            console.warn('[TTS] 朗读异常:', e);
         }
     }
 

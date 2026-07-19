@@ -793,6 +793,12 @@ body {
     transform: scale(0.95);
 }
 
+/* 朗读按钮呼吸动画（引导点击） */
+@keyframes pulse-speak {
+    0%, 100% { box-shadow: 0 4px 12px rgba(255,107,107,0.4); }
+    50% { box-shadow: 0 4px 24px rgba(255,107,107,0.7); transform: scale(1.03); }
+}
+
 /* ==================== 故事场景 ==================== */
 .story-scene {
     position: relative;

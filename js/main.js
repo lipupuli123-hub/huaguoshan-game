@@ -36,13 +36,14 @@ window.App = (function() {
         updateScoreDisplay();
         setInterval(updateScoreDisplay, 1000);
 
-        // 启动BGM + 悟空招呼
+        // 启动BGM（AudioContext 已在解锁时恢复，BGM可以正常播放）
         setTimeout(() => {
             if (Audio.isEnabled()) {
                 Audio.startBGM();
-                // 启动后过一会儿猴王驾到
+                // 登场音效（鼓点+猴吼，非TTS，不受iOS限制）
                 setTimeout(() => {
-                    Audio.speakWukongGreeting();
+                    Audio.playEntranceFanfare();
+                    setTimeout(() => Audio.playWukongRoar(), 800);
                 }, 2000);
             }
         }, 1000);
@@ -115,10 +116,8 @@ window.App = (function() {
                 break;
         }
 
-        // 非菜单场景播放悟空场景开场语
-        if (name !== 'menu') {
-            setTimeout(() => Audio.speakSceneIntro(name), 600);
-        }
+        // 注：场景开场语改为让用户点击朗读按钮触发（iOS Safari 需要用户手势）
+        // 各场景的说话按钮已覆盖发音需求
     }
 
     function showDialog(text, callback) {
